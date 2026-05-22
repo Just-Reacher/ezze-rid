@@ -1,0 +1,558 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --blue: #2563EB; --blue-light: #EFF6FF; --blue-dark: #1D4ED8;
+    --green: #10B981; --green-light: #ECFDF5;
+    --red: #EF4444; --red-light: #FEF2F2;
+    --bg: #F8FAFC; --card: #fff; --text: #1E293B; --muted: #64748B;
+    --border: rgba(0,0,0,0.08); --shadow: 0 2px 12px rgba(0,0,0,0.07);
+    --r: 14px;
+  }
+  body { background: transparent; }
+  #app {
+    width: 375px; margin: 0 auto; background: var(--bg);
+    min-height: 780px; border-radius: 32px; overflow: hidden;
+    border: 1px solid var(--border); position: relative;
+    font-family: 'Nunito', 'Segoe UI', sans-serif; color: var(--text);
+  }
+  .screen { display: none; flex-direction: column; height: 780px; }
+  .screen.active { display: flex; }
+  .topbar {
+    padding: 18px 20px 10px; background: var(--card);
+    border-bottom: 0.5px solid var(--border);
+  }
+  .topbar-row { display: flex; align-items: center; justify-content: space-between; }
+  .greeting { font-size: 13px; color: var(--muted); }
+  .name { font-size: 20px; font-weight: 700; color: var(--text); }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--blue), var(--green)); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 15px; }
+  .scroll-area { flex: 1; overflow-y: auto; padding: 16px; padding-bottom: 80px; }
+  .scroll-area::-webkit-scrollbar { display: none; }
+  .section-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .qcard {
+    background: var(--card); border-radius: var(--r); padding: 16px 14px;
+    border: 0.5px solid var(--border); cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .qcard:active { transform: scale(0.97); }
+  .qcard.sos { background: var(--red); border-color: var(--red); }
+  .qcard.sos .qcard-label, .qcard.sos .qcard-icon { color: #fff; }
+  .qcard-icon { font-size: 24px; }
+  .qcard-label { font-size: 14px; font-weight: 700; color: var(--text); }
+  .qcard-sub { font-size: 11px; color: var(--muted); }
+  .qcard.sos .qcard-sub { color: rgba(255,255,255,0.7); }
+
+  .activity-card {
+    background: var(--card); border-radius: var(--r); padding: 14px;
+    border: 0.5px solid var(--border); display: flex; align-items: center; gap: 12px;
+    margin-bottom: 8px; cursor: pointer;
+  }
+  .activity-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .activity-icon.cargo { background: #FEF3C7; }
+  .activity-icon.ride { background: var(--blue-light); }
+  .activity-icon.flight { background: #F3E8FF; }
+  .activity-info { flex: 1; }
+  .activity-title { font-size: 14px; font-weight: 600; }
+  .activity-sub { font-size: 12px; color: var(--muted); }
+  .activity-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; }
+  .badge-green { background: var(--green-light); color: var(--green); }
+  .badge-blue { background: var(--blue-light); color: var(--blue); }
+
+  .map-placeholder {
+    margin: 0 -16px; height: 230px; background: linear-gradient(160deg, #e0f2fe 0%, #bae6fd 60%, #7dd3fc 100%);
+    position: relative; overflow: hidden;
+  }
+  .map-grid { position: absolute; inset: 0; opacity: 0.18; }
+  .map-pin { position: absolute; top: 38%; left: 44%; font-size: 28px; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.2)); animation: bounce 2s ease-in-out infinite; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+  .map-car { position: absolute; top: 55%; left: 25%; font-size: 22px; animation: drive 3s ease-in-out infinite; }
+  @keyframes drive { 0%,100%{transform:translateX(0)} 50%{transform:translateX(20px)} }
+  .eta-pill { position: absolute; top: 12px; right: 12px; background: #fff; border-radius: 20px; padding: 6px 14px; font-size: 13px; font-weight: 700; color: var(--blue); box-shadow: var(--shadow); }
+  .driver-card {
+    background: var(--card); border-radius: var(--r); border: 0.5px solid var(--border);
+    padding: 14px; margin-bottom: 10px;
+  }
+  .driver-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .driver-ava { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 16px; }
+  .driver-name { font-size: 15px; font-weight: 700; }
+  .driver-plate { font-size: 12px; color: var(--muted); }
+  .stars { color: #FBBF24; font-size: 13px; }
+  .track-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { padding: 11px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.15s, transform 0.1s; }
+  .btn:active { transform: scale(0.97); opacity: 0.85; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-outline { background: var(--blue-light); color: var(--blue); }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-full { grid-column: 1/-1; }
+
+  .sos-screen { background: #fff; align-items: center; }
+  .sos-topbar { width: 100%; padding: 18px 20px; display: flex; align-items: center; gap: 10px; }
+  .back-btn { width: 36px; height: 36px; border-radius: 50%; background: var(--bg); border: 0.5px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; }
+  .sos-title { font-size: 18px; font-weight: 700; }
+  .sos-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 10px 20px 80px; width: 100%; }
+  .sos-btn-wrap { position: relative; margin: 20px 0; }
+  .sos-ring { width: 170px; height: 170px; border-radius: 50%; border: 3px solid rgba(239,68,68,0.2); display: flex; align-items: center; justify-content: center; animation: ring-pulse 2s ease-in-out infinite; }
+  @keyframes ring-pulse { 0%,100%{transform:scale(1);opacity:0.8} 50%{transform:scale(1.05);opacity:1} }
+  .sos-circle { width: 136px; height: 136px; border-radius: 50%; background: var(--red); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 24px rgba(239,68,68,0.4); transition: transform 0.15s; }
+  .sos-circle:active { transform: scale(0.95); }
+  .sos-circle-text { color: #fff; font-size: 28px; font-weight: 900; letter-spacing: 2px; }
+  .sos-circle-sub { color: rgba(255,255,255,0.8); font-size: 11px; }
+  .status-bar { width: 100%; background: var(--green-light); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap:8px; margin-bottom: 16px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: blink 1.5s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .status-text { font-size: 13px; font-weight: 600; color: var(--green); }
+  .contact-card { width: 100%; background: var(--card); border: 0.5px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .contact-ava { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: #fff; flex-shrink: 0; }
+  .contact-info { flex: 1; }
+  .contact-name { font-size: 14px; font-weight: 600; }
+  .contact-rel { font-size: 11px; color: var(--muted); }
+  .call-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; border: none; }
+
+  .form-card { background: var(--card); border-radius: var(--r); border: 0.5px solid var(--border); padding: 14px; margin-bottom: 12px; }
+  .form-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: block; }
+  .form-input { width: 100%; background: var(--bg); border: 0.5px solid var(--border); border-radius: 8px; padding: 11px 12px; font-size: 14px; color: var(--text); outline: none; font-family: inherit; }
+  .form-input:focus { border-color: var(--blue); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pricing-card { background: var(--blue); border-radius: var(--r); padding: 16px; color: #fff; margin-bottom: 12px; }
+  .price-label { font-size: 12px; opacity: 0.75; }
+  .price-val { font-size: 28px; font-weight: 900; }
+  .price-meta { font-size: 12px; opacity: 0.7; }
+  .price-row { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.2); }
+  .price-row-item { font-size: 12px; opacity: 0.8; }
+
+  .profile-card { background: linear-gradient(135deg, var(--blue), #6366f1); border-radius: var(--r); padding: 20px; color: #fff; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; }
+  .profile-ava { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; }
+  .profile-name { font-size: 18px; font-weight: 700; }
+  .profile-plan { font-size: 12px; opacity: 0.8; }
+  .profile-points { background: rgba(255,255,255,0.2); border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 700; margin-top: 4px; display: inline-block; }
+  .toggle-row { background: var(--card); border-radius: 12px; border: 0.5px solid var(--border); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .toggle-info { }
+  .toggle-label { font-size: 14px; font-weight: 600; }
+  .toggle-sub { font-size: 11px; color: var(--muted); }
+  .toggle { width: 44px; height: 24px; border-radius: 12px; background: #CBD5E1; cursor: pointer; position: relative; transition: background 0.2s; flex-shrink: 0; }
+  .toggle.on { background: var(--green); }
+  .toggle::after { content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: left 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .toggle.on::after { left: 23px; }
+
+  .bottom-nav {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: var(--card); border-top: 0.5px solid var(--border);
+    display: flex; padding: 8px 0 4px; z-index: 100;
+  }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 4px 0; transition: opacity 0.15s; }
+  .nav-item:active { opacity: 0.7; }
+  .nav-icon { font-size: 22px; color: #94A3B8; }
+  .nav-icon.active { color: var(--blue); }
+  .nav-label { font-size: 10px; font-weight: 600; color: #94A3B8; }
+  .nav-label.active { color: var(--blue); }
+  .nav-sos .nav-icon { font-size: 26px; color: var(--red); background: var(--red-light); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 1px; }
+  .nav-sos .nav-label { color: var(--red); }
+
+  .divider { height: 0.5px; background: var(--border); margin: 12px 0; }
+</style>
+
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+<h2 class="sr-only" style="position:absolute;left:-9999px">EZZE RID Ghana — Mobile App Prototype with Home, Tracking, SOS, Cargo, and Profile screens</h2>
+
+<div id="app">
+
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="screen-home">
+    <div class="topbar">
+      <div class="topbar-row">
+        <div>
+          <div class="greeting">Good morning 👋</div>
+          <div class="name">KineMan_Official</div>
+        </div>
+        <div class="avatar">KO</div>
+      </div>
+    </div>
+    <div class="scroll-area">
+      <div class="section-title" style="margin-bottom:10px">Quick Actions</div>
+      <div class="quick-grid">
+        <div class="qcard" onclick="goTo('track')">
+          <div class="qcard-icon">🗺️</div>
+          <div class="qcard-label">Track Ride</div>
+          <div class="qcard-sub">Live GPS tracking</div>
+        </div>
+        <div class="qcard sos" onclick="goTo('sos')">
+          <div class="qcard-icon">🆘</div>
+          <div class="qcard-label">Emergency SOS</div>
+          <div class="qcard-sub">One-tap alert</div>
+        </div>
+        <div class="qcard" onclick="goTo('cargo')">
+          <div class="qcard-icon">📦</div>
+          <div class="qcard-label">Book Cargo</div>
+          <div class="qcard-sub">Send packages</div>
+        </div>
+        <div class="qcard" onclick="goTo('flight')">
+          <div class="qcard-icon">✈️</div>
+          <div class="qcard-label">Flights</div>
+          <div class="qcard-sub">Book & manage</div>
+        </div>
+      </div>
+
+      <div class="section-title">Recent Activity</div>
+      <div class="activity-card" onclick="goTo('track')">
+        <div class="activity-icon ride">🚗</div>
+        <div class="activity-info">
+          <div class="activity-title">Accra → Kumasi</div>
+          <div class="activity-sub">Today, 8:42 AM · Driver: Ama K.</div>
+        </div>
+        <span class="activity-badge badge-green">Active</span>
+      </div>
+      <div class="activity-card">
+        <div class="activity-icon cargo">📦</div>
+        <div class="activity-info">
+          <div class="activity-title">Cargo — Tema Port</div>
+          <div class="activity-sub">Yesterday · 3 packages</div>
+        </div>
+        <span class="activity-badge badge-blue">Done</span>
+      </div>
+      <div class="activity-card">
+        <div class="activity-icon flight">✈️</div>
+        <div class="activity-info">
+          <div class="activity-title">ACC → ABJ Flight</div>
+          <div class="activity-sub">May 18 · GH₵ 620</div>
+        </div>
+        <span class="activity-badge badge-blue">Done</span>
+      </div>
+    </div>
+    <div class="bottom-nav" id="nav-home">
+      <div class="nav-item" onclick="goTo('home')"><div class="nav-icon active">🏠</div><div class="nav-label active">Home</div></div>
+      <div class="nav-item" onclick="goTo('track')"><div class="nav-icon">📍</div><div class="nav-label">Track</div></div>
+      <div class="nav-item nav-sos" onclick="goTo('sos')"><div class="nav-icon">🆘</div><div class="nav-label">SOS</div></div>
+      <div class="nav-item" onclick="goTo('cargo')"><div class="nav-icon">📦</div><div class="nav-label">Cargo</div></div>
+      <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div class="nav-label">Care</div></div>
+    </div>
+  </div>
+
+  <!-- TRACK SCREEN -->
+  <div class="screen" id="screen-track">
+    <div class="topbar">
+      <div class="topbar-row">
+        <div class="name" style="font-size:17px">Live Tracking</div>
+        <span class="activity-badge badge-green" style="font-size:12px">● On Route</span>
+      </div>
+    </div>
+    <div class="map-placeholder">
+      <svg class="map-grid" viewBox="0 0 375 230" xmlns="http://www.w3.org/2000/svg">
+        <defs><pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#0ea5e9" stroke-width="0.5"/></pattern></defs>
+        <rect width="375" height="230" fill="url(#g)"/>
+        <line x1="80" y1="0" x2="150" y2="230" stroke="#0369a1" stroke-width="2" stroke-dasharray="6,4" opacity="0.4"/>
+        <line x1="200" y1="0" x2="260" y2="230" stroke="#0369a1" stroke-width="2" opacity="0.3"/>
+        <line x1="0" y1="90" x2="375" y2="70" stroke="#0369a1" stroke-width="2.5" stroke-dasharray="8,4" opacity="0.3"/>
+      </svg>
+      <div class="map-pin">📍</div>
+      <div class="map-car">🚖</div>
+      <div class="eta-pill">ETA 12 min</div>
+    </div>
+    <div class="scroll-area" style="padding-top:14px">
+      <div class="driver-card">
+        <div class="driver-row">
+          <div class="driver-ava">AK</div>
+          <div style="flex:1">
+            <div class="driver-name">Ama Koomson</div>
+            <div class="driver-plate">GH-1234-22 · Toyota Corolla</div>
+            <div class="stars">★★★★★ <span style="color:var(--muted);font-size:12px">4.9</span></div>
+          </div>
+        </div>
+        <div class="track-btns">
+          <button class="btn btn-primary">📞 Call Driver</button>
+          <button class="btn btn-outline">📤 Share Trip</button>
+        </div>
+      </div>
+      <div class="form-card" style="display:flex;gap:14px;align-items:center;padding:12px 14px">
+        <div style="flex:1;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Distance</div>
+          <div style="font-size:18px;font-weight:700">42 km</div>
+        </div>
+        <div style="width:0.5px;height:36px;background:var(--border)"></div>
+        <div style="flex:1;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Speed</div>
+          <div style="font-size:18px;font-weight:700">68 km/h</div>
+        </div>
+        <div style="width:0.5px;height:36px;background:var(--border)"></div>
+        <div style="flex:1;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Fare</div>
+          <div style="font-size:18px;font-weight:700">₵85</div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div class="nav-label">Home</div></div>
+      <div class="nav-item" onclick="goTo('track')"><div class="nav-icon active">📍</div><div class="nav-label active">Track</div></div>
+      <div class="nav-item nav-sos" onclick="goTo('sos')"><div class="nav-icon">🆘</div><div class="nav-label">SOS</div></div>
+      <div class="nav-item" onclick="goTo('cargo')"><div class="nav-icon">📦</div><div class="nav-label">Cargo</div></div>
+      <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div class="nav-label">Care</div></div>
+    </div>
+  </div>
+
+  <!-- SOS SCREEN -->
+  <div class="screen sos-screen" id="screen-sos">
+    <div class="sos-topbar">
+      <div class="back-btn" onclick="goTo('home')">←</div>
+      <div class="sos-title">Emergency SOS</div>
+    </div>
+    <div class="sos-area">
+      <div class="status-bar">
+        <div class="status-dot"></div>
+        <div class="status-text">Safety Monitoring Active</div>
+      </div>
+      <div class="sos-btn-wrap">
+        <div class="sos-ring">
+          <div class="sos-circle" onclick="sosTap()">
+            <div class="sos-circle-text">SOS</div>
+            <div class="sos-circle-sub">Hold to activate</div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:16px">Activates AI alert, shares location<br>& notifies emergency contacts</div>
+      <div style="width:100%">
+        <div class="section-title">Emergency Contacts</div>
+        <div class="contact-card">
+          <div class="contact-ava" style="background:#2563EB">AB</div>
+          <div class="contact-info">
+            <div class="contact-name">King Twist</div>
+            <div class="contact-rel">Brother · +233 597 083 063</div>
+          </div>
+          <button class="call-btn">📞</button>
+        </div>
+        <div class="contact-card">
+          <div class="contact-ava" style="background:#10B981">KA</div>
+          <div class="contact-info">
+            <div class="contact-name">Apex Coder</div>
+            <div class="contact-rel">Dude · +233 200 887 654</div>
+          </div>
+          <button class="call-btn">📞</button>
+        </div>
+        <div class="contact-card">
+          <div class="contact-ava" style="background:#EF4444">🚑</div>
+          <div class="contact-info">
+            <div class="contact-name">Ambulance — 193</div>
+            <div class="contact-rel">Ghana Emergency Services</div>
+          </div>
+          <button class="call-btn">📞</button>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div class="nav-label">Home</div></div>
+      <div class="nav-item" onclick="goTo('track')"><div class="nav-icon">📍</div><div class="nav-label">Track</div></div>
+      <div class="nav-item nav-sos" onclick="goTo('sos')"><div class="nav-icon active" style="color:var(--red)">🆘</div><div class="nav-label">SOS</div></div>
+      <div class="nav-item" onclick="goTo('cargo')"><div class="nav-icon">📦</div><div class="nav-label">Cargo</div></div>
+      <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div class="nav-label">Care</div></div>
+    </div>
+  </div>
+
+  <!-- CARGO SCREEN -->
+  <div class="screen" id="screen-cargo">
+    <div class="topbar">
+      <div class="topbar-row">
+        <div class="name" style="font-size:17px">Book Cargo</div>
+        <span style="font-size:20px">📦</span>
+      </div>
+    </div>
+    <div class="scroll-area">
+      <div class="form-card">
+        <label class="form-label">PICKUP LOCATION</label>
+        <input class="form-input" placeholder="e.g. Accra Central Market" style="margin-bottom:10px">
+        <label class="form-label">DESTINATION</label>
+        <input class="form-input" placeholder="e.g. Tema Industrial Area">
+      </div>
+      <div class="form-card">
+        <div class="form-row">
+          <div>
+            <label class="form-label">DATE</label>
+            <input class="form-input" type="date" value="2026-05-22">
+          </div>
+          <div>
+            <label class="form-label">TIME</label>
+            <input class="form-input" type="time" value="10:00">
+          </div>
+        </div>
+      </div>
+      <div class="form-card">
+        <label class="form-label">PACKAGE TYPE</label>
+        <select class="form-input">
+          <option>Standard Parcel (≤5kg)</option>
+          <option>Heavy Cargo (5–50kg)</option>
+          <option>Fragile Items</option>
+          <option>Commercial Goods</option>
+        </select>
+      </div>
+      <div class="pricing-card">
+        <div class="price-label">ESTIMATED FARE</div>
+        <div class="price-val">GH₵ 120</div>
+        <div class="price-meta">Standard delivery · 2–3 hours</div>
+        <div class="price-row">
+          <span class="price-row-item">Base fare ₵80</span>
+          <span class="price-row-item">Distance ₵30</span>
+          <span class="price-row-item">Insurance ₵10</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:14px;font-size:15px;border-radius:12px">Confirm Cargo Booking</button>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div class="nav-label">Home</div></div>
+      <div class="nav-item" onclick="goTo('track')"><div class="nav-icon">📍</div><div class="nav-label">Track</div></div>
+      <div class="nav-item nav-sos" onclick="goTo('sos')"><div class="nav-icon">🆘</div><div class="nav-label">SOS</div></div>
+      <div class="nav-item" onclick="goTo('cargo')"><div class="nav-icon active">📦</div><div class="nav-label active">Cargo</div></div>
+      <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div class="nav-label">Care</div></div>
+    </div>
+  </div>
+
+  <!-- FLIGHT SCREEN -->
+  <div class="screen" id="screen-flight">
+    <div class="topbar">
+      <div class="topbar-row">
+        <div class="name" style="font-size:17px">Book Flight</div>
+        <span style="font-size:20px">✈️</span>
+      </div>
+    </div>
+    <div class="scroll-area">
+      <div class="form-card">
+        <label class="form-label">FROM</label>
+        <input class="form-input" value="Accra (ACC)" style="margin-bottom:10px">
+        <label class="form-label">TO</label>
+        <input class="form-input" placeholder="Destination city / airport">
+      </div>
+      <div class="form-card">
+        <div class="form-row">
+          <div>
+            <label class="form-label">DEPART</label>
+            <input class="form-input" type="date" value="2026-05-25">
+          </div>
+          <div>
+            <label class="form-label">RETURN</label>
+            <input class="form-input" type="date" value="2026-05-30">
+          </div>
+        </div>
+      </div>
+      <div class="form-card">
+        <div class="form-row">
+          <div>
+            <label class="form-label">PASSENGERS</label>
+            <select class="form-input"><option>1 Adult</option><option>2 Adults</option><option>Family</option></select>
+          </div>
+          <div>
+            <label class="form-label">CLASS</label>
+            <select class="form-input"><option>Economy</option><option>Business</option></select>
+          </div>
+        </div>
+      </div>
+      <div class="pricing-card" style="background:linear-gradient(135deg,#6366f1,#2563EB)">
+        <div class="price-label">FROM</div>
+        <div class="price-val">GH₵ 580</div>
+        <div class="price-meta">Per person · Economy · Includes taxes</div>
+        <div class="price-row">
+          <span class="price-row-item">Ticket ₵520</span>
+          <span class="price-row-item">Taxes ₵45</span>
+          <span class="price-row-item">Fees ₵15</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:14px;font-size:15px;border-radius:12px;background:linear-gradient(135deg,#6366f1,#2563EB)">Search Available Flights</button>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div class="nav-label">Home</div></div>
+      <div class="nav-item" onclick="goTo('track')"><div class="nav-icon">📍</div><div class="nav-label">Track</div></div>
+      <div class="nav-item nav-sos" onclick="goTo('sos')"><div class="nav-icon">🆘</div><div class="nav-label">SOS</div></div>
+      <div class="nav-item" onclick="goTo('cargo')"><div class="nav-icon">📦</div><div class="nav-label">Cargo</div></div>
+      <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div class="nav-label">Care</div></div>
+    </div>
+  </div>
+
+  <!-- PROFILE / CARE SCREEN -->
+  <div class="screen" id="screen-profile">
+    <div class="topbar">
+      <div class="topbar-row">
+        <div class="name" style="font-size:17px">Care Plan</div>
+        <span style="font-size:20px">🛡️</span>
+      </div>
+    </div>
+    <div class="scroll-area">
+      <div class="profile-card">
+        <div class="profile-ava">KM</div>
+        <div>
+          <div class="profile-name">KineMan_Official</div>
+          <div class="profile-plan">EZZE RID Care — Active</div>
+          <div class="profile-points">⭐ 1,240 Points</div>
+        </div>
+      </div>
+
+      <div class="section-title">Accessibility</div>
+      <div class="toggle-row" onclick="toggleSwitch(this)">
+        <div class="toggle-info">
+          <div class="toggle-label">🎙️ Voice Control</div>
+          <div class="toggle-sub">Navigate app by voice</div>
+        </div>
+        <div class="toggle"></div>
+      </div>
+      <div class="toggle-row" onclick="toggleSwitch(this)">
+        <div class="toggle-info">
+          <div class="toggle-label">🔠 Large Text</div>
+          <div class="toggle-sub">Increase font size</div>
+        </div>
+        <div class="toggle on"></div>
+      </div>
+      <div class="toggle-row" onclick="toggleSwitch(this)">
+        <div class="toggle-info">
+          <div class="toggle-label">🌗 High Contrast</div>
+          <div class="toggle-sub">For visual impairment</div>
+        </div>
+        <div class="toggle"></div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="section-title">Care Benefits</div>
+      <div class="form-card" style="display:flex;gap:12px;padding:14px">
+        <div style="flex:1;text-align:center">
+          <div style="font-size:22px">🏥</div>
+          <div style="font-size:12px;font-weight:700;margin-top:4px">Medical</div>
+          <div style="font-size:11px;color:var(--muted)">Emergency cover</div>
+        </div>
+        <div style="flex:1;text-align:center">
+          <div style="font-size:22px">🛡️</div>
+          <div style="font-size:12px;font-weight:700;margin-top:4px">Insurance</div>
+          <div style="font-size:11px;color:var(--muted)">Trip protection</div>
+        </div>
+        <div style="flex:1;text-align:center">
+          <div style="font-size:22px">🎁</div>
+          <div style="font-size:12px;font-weight:700;margin-top:4px">Rewards</div>
+          <div style="font-size:11px;color:var(--muted)">Earn & redeem</div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div class="nav-label">Home</div></div>
+      <div class="nav-item" onclick="goTo('track')"><div class="nav-icon">📍</div><div class="nav-label">Track</div></div>
+      <div class="nav-item nav-sos" onclick="goTo('sos')"><div class="nav-icon">🆘</div><div class="nav-label">SOS</div></div>
+      <div class="nav-item" onclick="goTo('cargo')"><div class="nav-icon">📦</div><div class="nav-label">Cargo</div></div>
+      <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon active">👤</div><div class="nav-label active">Care</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function goTo(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  var el = document.getElementById('screen-' + name);
+  if (el) el.classList.add('active');
+}
+function toggleSwitch(row) {
+  var t = row.querySelector('.toggle');
+  t.classList.toggle('on');
+}
+function sosTap() {
+  var c = document.querySelector('.sos-circle');
+  c.style.transform = 'scale(0.93)';
+  setTimeout(function(){ c.style.transform = ''; }, 200);
+  alert('🆘 SOS Alert activated!\nYour location is being shared with emergency contacts.');
+}
+</script>
